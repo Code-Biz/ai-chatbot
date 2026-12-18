@@ -1,0 +1,76 @@
+# ==========================================
+# Dependencies (Frontend & Backend)
+# ==========================================
+node_modules/
+.pnp
+.pnp.js
+
+# ==========================================
+# Environment Variables & Bot Secrets
+# ==========================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+config/secrets.json
+credentials.json
+
+# ==========================================
+# Bot-Specific Runtime, Sessions & Data
+# ==========================================
+# WhatsApp / Puppeteer / Browser Automation
+.wwebjs_auth/
+.wwebjs_cache/
+session/
+sessions/
+*session*.json
+chromium/
+
+# Local SQLite / File Databases & Caches
+*.sqlite
+*.sqlite3
+*.db
+data/
+downloads/
+temp/
+tmp/
+
+# ==========================================
+# Production Builds & Caches
+# ==========================================
+build/
+dist/
+out/
+.vite/
+.parcel-cache/
+.cache/
+
+# ==========================================
+# Logs & Runtime Diagnostics
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pm2/
+
+# ==========================================
+# Testing & Coverage
+# ==========================================
+coverage/
+.nyc_output/
+
+# ==========================================
+# OS & IDE Files
+# ==========================================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
