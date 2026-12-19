@@ -1,5 +1,5 @@
 
-import faqs from "./faqs.js";
+import faqs from './faqs.js'
 
 /** @param {string} message */
 export function getReply(message) {

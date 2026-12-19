@@ -1,6 +1,7 @@
 import express from "express";
 import { getReply } from "./brain.js";
 import saveChat from "./storage.js";
+import { sendReply } from "./whatsapp.js";
 const
 
     app = express();
@@ -21,6 +22,39 @@ app.get("/webhook", (req, res) => {
         console.log("Webhook Not Verified");
     }
 });
+
+app.post("/webhook", async (req, res) => {
+    res.sendStatus(200);   // 1. always tell Meta "received", first
+
+    try {
+        const data = req.body.entry?.[0]?.changes?.[0]?.value;
+        const msg = data?.messages?.[0];
+
+        if (msg) {   // 2. only real customer messages
+            const name = data.contacts?.[0]?.profile?.name;
+            const from = msg.from;
+            const text = msg.text?.body;
+
+            console.log(JSON.stringify({ From: name, Phone: from, Message: text }, null, 2));
+
+            if (text) {
+                const reply = getReply(text);
+                if (reply !== null) {
+                    await sendReply(from, reply);
+                } else {
+                    await sendReply(from, "Let me connect you with the branch manager");
+                }
+            }
+        }
+    } catch (error) {
+        console.error("Webhook error:", error.message);   // 3. log it, don't crash
+    }
+});
+
+
+
+
+
 
 app.post("/chat", (req, res) => {
     const msg = req.body.message;
