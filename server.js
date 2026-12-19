@@ -44,17 +44,13 @@ app.post("/webhook", async (req, res) => {
                 } else {
                     await sendReply(from, "Let me connect you with the branch manager");
                 }
+                saveChat({source:"whatsapp app", phone:from, name:name, message:text, reply:reply, answered: reply!==null})
             }
         }
     } catch (error) {
         console.error("Webhook error:", error.message);   // 3. log it, don't crash
     }
 });
-
-
-
-
-
 
 app.post("/chat", (req, res) => {
     const msg = req.body.message;
@@ -63,11 +59,21 @@ app.post("/chat", (req, res) => {
 
     if (reply !== null) {
         res.json({ reply: reply })
-        saveChat(msg, reply);
+        saveChat({
+        source: "web widget",
+        message: message,
+        reply: reply,
+        answered: reply !== null
+        });
     }
     else {
         res.json({ reply: "Let me connect you with our team." })
-        saveChat(msg, reply);
+         saveChat({
+        source: "web widget",
+        message: message,
+        reply: reply,
+        answered: reply !== null
+        });
     }
     //in above line we are converting an objext to json. After conversion the only difference would be double quotes on message keyword. 
     //when the key and the variable have the same name, { reply: reply } can be written as just { reply }.

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-export default function saveChat(message,reply){
+export default function saveChat(chat){
 
     let fetchedJson=fs.readFileSync("./chats.json", "utf8");
     if(!fetchedJson.trim()){
@@ -9,10 +9,9 @@ export default function saveChat(message,reply){
     }
     const chats=JSON.parse(fetchedJson);
     const currentTime= new Date().toISOString();
+    const record = [{...chat, time:currentTime}]
     
-    chats.push({
-        message,reply, time:currentTime,
-    })
+    chats.push(record)
     fs.writeFileSync("./chats.json", JSON.stringify(chats,null,2))
     console.log(chats);
     

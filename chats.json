@@ -1,12 +1,35 @@
 [
-  {
-    "message": "a",
-    "reply": "Let me connect you with our team.",
-    "time": "2026-12-18T19:59:49.482Z"
-  },
-  {
-    "message": "parking",
-    "reply": "[Free/paid] parking is available at [branches].",
-    "time": "2026-12-18T19:59:59.706Z"
-  }
+  [
+    {
+      "source": "whatsapp",
+      "phone": "923168668558",
+      "name": "M Haris",
+      "message": "Hi",
+      "reply": "Hello! Welcome to WorkZone. Ask me about our branches, prices, meeting rooms, day passes or virtual offices.",
+      "answered": true,
+      "time": "2026-12-19T15:47:50.854Z"
+    }
+  ],
+  [
+    {
+      "source": "whatsapp",
+      "phone": "923168668558",
+      "name": "M Haris",
+      "message": "Gulberg",
+      "reply": "Our Gulberg Greens branch is at 4th Floor, Tower 81, Executive Block, Civic Center, Gulberg Greens, Islamabad. Would you like to book a visit?",
+      "answered": true,
+      "time": "2026-12-19T15:51:28.137Z"
+    }
+  ],
+  [
+    {
+      "source": "whatsapp",
+      "phone": "923168668558",
+      "name": "M Haris",
+      "message": "Th",
+      "reply": null,
+      "answered": false,
+      "time": "2026-12-19T15:52:03.824Z"
+    }
+  ]
 ]
