@@ -2,9 +2,12 @@ import express from "express";
 import { getReply } from "./brain.js";
 import saveChat from "./storage.js";
 import { sendReply } from "./whatsapp.js";
-const
+import { askAI } from "./ai.js";
 
-    app = express();
+const FALLBACK = `> FALLBACK:`+ `I am *"WOZO"* an AI Bot and this stays unknown to me at this moment. Therefore I have forwarded the query to a real person in charge. He'll be reaching you soon. Have a nice day (*_*)`;
+
+
+const app = express();
 const port = 3000;
 app.use(express.json());
 
@@ -38,14 +41,25 @@ app.post("/webhook", async (req, res) => {
             console.log(JSON.stringify({ From: name, Phone: from, Message: text }, null, 2));
 
             if (text) {
-                const reply = getReply(text);
-                if (reply !== null) {
-                    await sendReply(from, reply);
-                } else {
-                    await sendReply(from, "Let me connect you with the branch manager");
-                }
-                saveChat({source:"whatsapp app", phone:from, name:name, message:text, reply:reply, answered: reply!==null})
+                // let answer = getReply(text);
+                // let answeredBy = "faq";
+
+                let answer = await askAI(text);
+                let answeredBy = "ai";
+                
+                    const finalText = answer ?? FALLBACK;
+                    await sendReply(from,finalText);
+                    saveChat({  
+                        source: "whatsapp",
+                        phone: from,
+                        name: name,
+                        message: text,
+                        reply: finalText,
+                        answered: answer !== null,
+                        answeredBy: answeredBy
+                    })
             }
+
         }
     } catch (error) {
         console.error("Webhook error:", error.message);   // 3. log it, don't crash

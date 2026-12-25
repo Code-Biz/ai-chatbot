@@ -37,6 +37,7 @@ data/
 downloads/
 temp/
 tmp/
+faqs.js
 
 # ==========================================
 # Production Builds & Caches
