@@ -37,7 +37,8 @@ data/
 downloads/
 temp/
 tmp/
-faqs.js
+.faqs.js
+.gitignore
 
 # ==========================================
 # Production Builds & Caches
