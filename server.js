@@ -1,6 +1,6 @@
 import express from "express";
 import { getReply } from "./brain.js";
-import saveChat from "./storage.js";
+import saveChat, { getRecentChats } from "./storage.js";
 import { sendReply } from "./whatsapp.js";
 import { askAI } from "./ai.js";
 
@@ -39,12 +39,14 @@ app.post("/webhook", async (req, res) => {
             const text = msg.text?.body;
 
             console.log(JSON.stringify({ From: name, Phone: from, Message: text }, null, 2));
-
+            
             if (text) {
                 // let answer = getReply(text);
                 // let answeredBy = "faq";
-
-                let answer = await askAI(text);
+                
+                readC
+                let history= getRecentChats(from);
+                let answer = await askAI(text, history);
                 let answeredBy = "ai";
                 
                     const finalText = answer ?? FALLBACK;

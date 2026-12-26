@@ -1,22 +1,8 @@
-import fs from "node:fs";
+import { askAI } from "./ai.js";
 
+const fakeHistory = [
+    { message: "meeting room price?", reply: "Meeting rooms cost Rs 2,500 per hour and seat up to 8 people." }
+];
 
-function test(message,reply){
-
-    let fetchedJson=fs.readFileSync("./chats.json", "utf8");
-    if(!fetchedJson.trim()){
-        fs.writeFileSync("./chats.json", JSON.stringify([],null,2))
-        fetchedJson=fs.readFileSync("./chats.json", "utf8");
-    }
-    const chats=JSON.parse(fetchedJson);
-    const currentTime= new Date().toISOString();
-    
-    chats.push({
-        message,reply, time:currentTime,
-    })
-    fs.writeFileSync("./chats.json", JSON.stringify(chats,null,2))
-    console.log(chats);
-    
-}
-
-test("Do you have parking", "No we dont");
+console.log("Without history:", await askAI("and for 12 people?"));
+console.log("With history:   ", await askAI("and for 12 people?", fakeHistory));

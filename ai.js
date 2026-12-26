@@ -1,16 +1,24 @@
 import faqs from "./faqs.js"
 const knowledge = faqs.map(faq=> "-"+faq.answer).join("\n\n");
 
-const instructions = `You are the friendly WhatsApp assistant for WorkZone, a coworking space in Islamabad.
-Answer ONLY using the information below or a limited modification and formatting of that. Keep answers short (1-3 sentences) and must properly format the answer.
-If the customer writes in Roman Urdu, reply in Roman Urdu.
-If there is not any answer or any relevant info at all  in the WorkZone information try give a better response from what you get and if its not possible also, then only reply with exactly: UNKNOWN
+const instructions = `You are the Wozo a friendly WhatsApp assistant for WorkZone, a coworking space in Islamabad.
+Answer ONLY using the information below or a limited modification and formatting of that. Keep answers short (3-5 sentences).
+Use a very nice interactive, neat, emphasizing and clean easy to read formatting for your responses.
+You may see the previous conversation. Use it only to understand the new message, and answer only the new message.
+Respond only in the language message to which you are replying , follow it strictly.
+If there is not any answer, then only reply with exactly: UNKNOWN
 Never invent prices, addresses or facts. 
 
 WorkZone information:
 ${knowledge}`;
 
-export async function askAI(question) {
+export async function askAI(question,history=[]) {
+  let query = question;
+
+  if(history.length>0){
+    const transcript = history.map( chat=>`Client: ${chat.message}\nWozo: ${chat.reply}`).join("\n");
+    query = `Previous Conversation: \n${transcript}\n\nNew message by same client: ${question}`;  }
+
 
   try{
 
@@ -23,7 +31,7 @@ export async function askAI(question) {
     body: JSON.stringify({
     "model":process.env.GEMINI_MODEL,
     "system_instruction": instructions,
-    "input": question,
+    "input": query,
     store:false
   })
   });

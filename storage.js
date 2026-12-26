@@ -1,19 +1,34 @@
 import fs from "node:fs";
 
+function readChats() {
+    let text = fs.readFileSync("./chats.json", "utf8");
+
+    if (!text.trim()) {
+        text = "[]";
+    }
+
+    return JSON.parse(text);
+}
+
 export default function saveChat(chat){
 
-    let fetchedJson=fs.readFileSync("./chats.json", "utf8");
-    if(!fetchedJson.trim()){
-        fs.writeFileSync("./chats.json", JSON.stringify([],null,2))
-        fetchedJson=fs.readFileSync("./chats.json", "utf8");
-    }
-    const chats=JSON.parse(fetchedJson);
+    const chats=readChats();
     const currentTime= new Date().toISOString();
-    const record = [{...chat, time:currentTime}]
+    const record = {...chat, time:currentTime}
     
     chats.push(record)
     fs.writeFileSync("./chats.json", JSON.stringify(chats,null,2))
     console.log(chats);
     
+}
+
+export function getRecentChats(phone,limit="3")
+    {
+
+    const chats = readChats();
+    const foundChats= chats.filter(chat=> chat.phone === phone);
+    
+    return foundChats.slice(-limit);
+
 }
 
