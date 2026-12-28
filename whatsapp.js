@@ -1,6 +1,6 @@
 //Sending Reply to meta to reply to client message
 export async function sendReply(to,text) {
-    console.log(text);
+    // console.log(text);
    
 
     const url =`https://graph.facebook.com/v25.0/${process.env.PHONE_NUMBER_ID}/messages`;
@@ -22,7 +22,7 @@ export async function sendReply(to,text) {
         });
 
         const data = await response.json();
-        console.log("Meta replied: ", data);
+        // console.log("Meta replied: ", data);
 
         return data;
     
