@@ -6,6 +6,7 @@ export const LEAD_FIELDS =
         { key: "branch", label: "Branch", question: "Which branch suits you? (E-11, G-11, Blue Area or Gulberg Greens)" },
         { key: "businessNature", label: "Business", question: "What kind of business or work do you do?" },
         { key: "teamSize", label: "Team size", question: "How many people will be working?" },
+        { key: "companyName", label: "Company Name (If Any)", question: "What is the name of your company or are you a freelancer)" },
         { key: "companyRegistered", label: "Company registered", question: "Is your company registered? (Yes / No)" },
         { key: "workingHours", label: "Working hours", question: "What are your usual working hours?" },
         { key: "requirement", label: "Requirement", question: "What exactly do you need from WorkZone?" }
@@ -47,14 +48,14 @@ function saveLead(lead) {
 //Public Funciton
 export function getLead(phone) {
     // readLeads() = array of all leads; .find() returns the ONE lead with this phone (or undefined)
-    const lead = readLeads().find(item => item.phone === phone); 
+    const lead = readLeads().find(item => item.phone === phone);
     return lead ?? null;
 }
 
 // No lead yet → start a new one, with every detail unknown (null)
 export function updateLead(phone, newDetails) {
     const now = new Date().toISOString();
-    
+
     let lead = getLead(phone);
 
     if (lead === null) {
@@ -68,31 +69,35 @@ export function updateLead(phone, newDetails) {
     // add to field only details that are valid
     for (const field of LEAD_FIELDS) {
         const value = newDetails?.[field.key];
-        if(value !==null && value !== undefined && String(value).trim()!=="")
-        {
-            lead[field.key]=String(value).trim();
+        if (value !== null && value !== undefined && String(value).trim() !== "") {
+            lead[field.key] = String(value).trim();
         }
     }
 
-    const allFieldsFilled = LEAD_FIELDS.every(field=>lead[field.key] !==null); // returns True or false
-    if(lead.status !=="complete"){
-        lead.status = allFieldsFilled ? "confirming":"collecting";
+    const allFieldsFilled = LEAD_FIELDS.every(field => lead[field.key] !== null); // returns True or false
+    if (lead.status !== "complete") {
+        lead.status = allFieldsFilled ? "confirming" : "collecting";
     }
 
-    lead.updatedAt=now;
+    lead.updatedAt = now;
     saveLead(lead)
     return lead;
- 
+
 }
 
 
-export function completeLead(phone,summary){
+export function completeLead(phone, summary) {
     const lead = getLead(phone);
-    if(lead === null) return null;
+    if (lead === null) return null;
 
     lead.status = "complete";
     lead.summary = summary;
-    lead.updatedAt= new Date().toISOString();
+    lead.updatedAt = new Date().toISOString();
     saveLead(lead);
     return lead;
 }
+
+
+
+
+
