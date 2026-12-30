@@ -1,18 +1,22 @@
 import faqs from "./faqs.js"
+import { addAIUsage, getAIUsageToday } from "./storage.js";
 const knowledge = faqs.map(faq=> "-"+faq.answer).join("\n\n");
 
 const instructions = `You are the Wozo a friendly WhatsApp assistant for WorkZone, a coworking space in Islamabad.
 Answer ONLY using the information below or a limited modification and formatting of that. Keep answers short (3-5 sentences).
 Use a very nice interactive, neat, emphasizing and clean easy to read formatting for your responses.
 You may see the previous conversation. Use it only to understand the new message, and answer only the new message.
-Respond only in the language message to which you are replying , follow it strictly.
+Respond only in the language the query is asked english, urdu, roman or any other. follow it strictly.
 If there is not any answer, then only reply with exactly: UNKNOWN
 Never invent prices, addresses or facts. 
 
 WorkZone information:
 ${knowledge}`;
 
+
+
 export async function askAI(question,history=[]) {
+  
   let query = question;
 
   if(history.length>0){
@@ -21,8 +25,19 @@ export async function askAI(question,history=[]) {
 
 
   try{
+    
+    // Part D: daily cap reached? → skip the AI. The webhook then tries keywords, then the fallback.
+    // Part D: the most AI calls allowed per day
+    const MAX_AI_CALLS_PER_DAY = 40;
+    if (getAIUsageToday() >= MAX_AI_CALLS_PER_DAY) {
+        console.log("Daily AI cap reached, AI skipped");
+        return null;
+    }
 
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    // Count this call (it uses quota even if the AI answers UNKNOWN)
+    addAIUsage();
+
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
    
     method:"POST",
     headers:{

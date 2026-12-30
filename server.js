@@ -1,12 +1,14 @@
 import express from "express";
 import { getReply } from "./brain.js";
-import saveChat, { countRecentChats, findPreviousAnswer, getRecentChats } from "./storage.js";
+import saveChat, { blockNumber, countRecentChats, findPreviousAnswer, getRecentChats, isBlocked } from "./storage.js";
 import { sendReply } from "./whatsapp.js";
 import { askAI } from "./ai.js";
 
-const FALLBACK = `> FALLBACK:` + `I am *"WOZO"* an AI Bot and this stays unknown to me at this moment. Therefore I have forwarded the query to a real person in charge. He'll be reaching you soon. Have a nice day (*_*)`;
-const MAX_REPLIES_PER_HOUR = 30;
+const FALLBACK = `> FALLBACK: \n I am *"WOZO"* an AI Bot and this stays unknown to me at this moment. Therefore I have forwarded the query to a real person in charge. He'll be reaching you soon. Have a nice day.`;
+const MAX_REPLIES_PER_HOUR = 50; //30
 const LIMIT_NOTICE = "You've sent a lot of messages that need to be answered by a real person in charge. Please be patient, our team will get back to you shortly.";
+const SPAM_LIMIT = 10;          // messages...
+const SPAM_WINDOW_MINUTES = 1;  // ...within this many minutes = auto-block
 
 const app = express();
 const port = 3000;
@@ -29,6 +31,19 @@ app.get("/webhook", (req, res) => {
 
 const processedIds = new Set();
 
+// Arrival times per number, kept in memory between messages
+const incomingTimes = new Map();
+// Records this message; true if the number hit SPAM_LIMIT within the window
+function isSpamming(phone) {
+    const since = Date.now() - SPAM_WINDOW_MINUTES * 60000;
+    const times = (incomingTimes.get(phone) ?? []).filter(t => t > since);
+    times.push(Date.now());
+    incomingTimes.set(phone, times);
+    return times.length >= SPAM_LIMIT;
+}
+
+
+
 app.post("/webhook", async (req, res) => {
     res.sendStatus(200);   // 1. always tell Meta "received", first
 
@@ -48,6 +63,28 @@ app.post("/webhook", async (req, res) => {
             if (processedIds > 1000) {
                 processedIds.clear();
             }
+
+
+            if (isBlocked(msg.from)) return;
+
+            // Spamming? → auto-block for 24 h, notify once then ignore
+            if (isSpamming(msg.from)) {
+                blockNumber(msg.from);
+                incomingTimes.delete(msg.from);
+                console.log("Auto-blocked:", msg.from);
+                
+                 const unblockAt = new Date(Date.now() + 24 * 3600000).toLocaleString("en-PK", {
+                    timeZone: "Asia/Karachi",
+                    dateStyle: "medium",
+                    timeStyle: "short"
+                });
+
+                await sendReply(msg.from, `Your messages are being treated as spam, so automatic replies are paused until ${unblockAt}. Our team may still contact you.`);
+                console.log("Auto-blocked:", msg.from);
+                return;
+            }
+            
+
             const name = data.contacts?.[0]?.profile?.name;
             const from = msg.from;
             const text = msg.text?.body;
@@ -116,6 +153,8 @@ app.post("/webhook", async (req, res) => {
                     answered: answer !== null,
                     answeredBy: answeredBy
                 })
+            
+
         }
     } catch (error) {
         console.error("Webhook error:", error.message);   // 3. log it, don't crash
