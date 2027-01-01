@@ -22,7 +22,7 @@ export async function sendReply(to,text) {
         });
 
         const data = await response.json();
-        // console.log("Meta replied: ", data);
+        console.log("Client replied via meta: ", data);
 
         return data;
     

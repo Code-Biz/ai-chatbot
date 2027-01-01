@@ -1,24 +1,13 @@
 import fs, { read } from "node:fs"
-
-export const LEAD_FIELDS =
-    [
-        { key: "name", label: "Name", question: "May I have your name?" },
-        { key: "branch", label: "Branch", question: "Which branch suits you? (E-11, G-11, Blue Area or Gulberg Greens)" },
-        { key: "businessNature", label: "Business", question: "What kind of business or work do you do?" },
-        { key: "teamSize", label: "Team size", question: "How many people will be working?" },
-        { key: "companyName", label: "Company Name (If Any)", question: "What is the name of your company or are you a freelancer)" },
-        { key: "companyRegistered", label: "Company registered", question: "Is your company registered? (Yes / No)" },
-        { key: "workingHours", label: "Working hours", question: "What are your usual working hours?" },
-        { key: "requirement", label: "Requirement", question: "What exactly do you need from WorkZone?" }
-    ]
+import { LEAD_FIELDS } from "./data/schemas.js";
 
 //Private Function
 function readLeads() {
-    if (!fs.existsSync("./leads.json")) {
-        fs.writeFileSync("./leads.json", "[]");
+    if (!fs.existsSync("./data/leads.json")) {
+        fs.writeFileSync("./data/leads.json", "[]");
     }
 
-    let text = fs.readFileSync("./leads.json", "utf8");
+    let text = fs.readFileSync("./data/leads.json", "utf8");
     if (text.trim() === "") {
         text = "[]";
     }
@@ -27,7 +16,7 @@ function readLeads() {
 
 //Private Function
 function writeLeads(leads) {
-    fs.writeFileSync("./leads.json", JSON.stringify(leads, null, 2));
+    fs.writeFileSync("./data/leads.json", JSON.stringify(leads, null, 2));
 }
 
 //Private Function
@@ -98,6 +87,102 @@ export function completeLead(phone, summary) {
 }
 
 
+// ─── Checks used by cleanDetails ───
+const BRANCHES = ["E-11", "G-11", "Blue Area", "Gulberg Greens"];
+
+// Words the AI sometimes writes instead of a real null (compared in lowercase)
+const EMPTY_WORDS = ["", "null", "none", "unknown", "n/a", "na", "not mentioned", "-"];
+
+// Longest allowed value per field (characters). Longer = probably a broken answer → null.
+const MAX_LENGTH = {
+    name: 60, branch: 20, businessNature: 100, teamSize: 20,
+    companyRegistered: 5, workingHours: 60, requirement: 300
+};
+
+// Checks the AI's details before saving (safeguard 2).
+export function cleanDetails(details) {
+    if (details === null) return null;    // the AI wasn't available
+    const cleaned = {};                    // a new object: only fields we know get copied in
+
+    // 1. General checks, for every field in LEAD_FIELDS
+    for (const field of LEAD_FIELDS) {
+        let value = details[field.key];
+
+        // typeof: anything that isn't text (null, undefined, a number) → null.
+        // "continue" skips the rest of this loop round and moves to the next field.
+        if (typeof value !== "string") {
+            cleaned[field.key] = null;
+            continue;
+        }
+
+        value = value.trim();
+
+        // Placeholder words ("unknown", "N/A"...) → a real null
+        if (EMPTY_WORDS.includes(value.toLowerCase())) {
+            value = null;
+        }
+
+        // Too long → probably broken → null
+        if (value !== null && value.length > MAX_LENGTH[field.key]) {
+            value = null;
+        }
+
+        cleaned[field.key] = value;
+    }
+
+    // 2. Field-specific checks
+    if (cleaned.branch !== null && !BRANCHES.includes(cleaned.branch)) {
+        cleaned.branch = null;
+    }
+
+    if (cleaned.companyRegistered !== null && !["Yes", "No"].includes(cleaned.companyRegistered)) {
+        cleaned.companyRegistered = null;
+    }
+
+    // teamSize must contain at least one digit. /\d/ is a "regular expression" = a text
+    // pattern; \d means "any digit 0-9". .test(text) → true if the pattern appears in the text.
+    if (cleaned.teamSize !== null && !/\d/.test(cleaned.teamSize)) {
+        cleaned.teamSize = null;
+    }
+
+    return cleaned;
+}
+
+// Returns the FIRST field (in LEAD_FIELDS order) that is still null in this lead,
+// Used by the webhook to tell askAI which ONE detail to ask about next.
+export function nextMissingField(lead) {
+    const missing = LEAD_FIELDS.find(field => lead[field.key] === null);
+    return missing ?? null;   // .find gives undefined when nothing is missing → null
+}
+//USE ABOVE FOR ONE FIELD ENQUIRY AT A TIME BY BOT OR BELOW FOR ALL FIELDS AT ONCE BY BOT
+// export function missingFields(lead) {
+//     return LEAD_FIELDS.filter(field => lead[field.key] === null);
+// }
+
+export function buildLeadConfirmationMsg(lead){
+
+    const lines = LEAD_FIELDS.map(field=> `• ${field.key}: ${lead[field.key]}`);
+    return `Please confirm your details:\n${lines.join("\n")}\n\nReply "YES" if everything is correct, or tell me what to change.`;
+    
+}
 
 
 
+// Single words that, ALONE or COMBINED, mean "yes, it's correct" (English + Roman Urdu)
+const YES_WORDS = ["yes", "y", "yeah", "yep", "correct", "right", "ok", "okay", "done",
+                   "confirm", "confirmed", "haan", "han", "ha", "ji", "jee",
+                   "theek", "thik", "sahi", "hai", "bilkul"];
+
+
+// True only if EVERY word in the message is a yes-word ("haan ji", "Yes, correct!").
+// A message with any other word ("yes but branch is E-11") is NOT a yes, so it's treated as a correction.
+// Used by the webhook while the lead is "confirming".
+export function isYes(text) {
+    const cleaned = text.toLowerCase().replace(/[.!?,]/g, " ");
+    const words = cleaned.split(/\s+/).filter(word => word !== "");
+    if (words.length === 0) {
+        return false;
+    }
+
+    return words.every(word => YES_WORDS.includes(word));
+}

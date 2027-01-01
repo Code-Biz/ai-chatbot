@@ -13,8 +13,8 @@ function ensureFile(path, startingText) {
 
 function readChats() {
     
-    ensureFile("./chats.json", "[]");
-    let text = fs.readFileSync("./chats.json", "utf8");
+    ensureFile("./data/chats.json", "[]");
+    let text = fs.readFileSync("./data/chats.json", "utf8");
 
     if (!text.trim()) {
         text = "[]";
@@ -24,8 +24,8 @@ function readChats() {
 }
 
 function readBlockedNumbers() {
-    ensureFile("./blocked.json", "[]");
-    let text = fs.readFileSync("./blocked.json", "utf8");
+    ensureFile("./data/blocked.json", "[]");
+    let text = fs.readFileSync("./data/blocked.json", "utf8");
     if (!text.trim()) {
         text = "[]";
     }
@@ -45,7 +45,7 @@ function readAiUsage(){
 
 
 function addBlockedNumbers(freshBlockedList) {
-    fs.writeFileSync("./blocked.json", JSON.stringify(freshBlockedList, null, 2));
+    fs.writeFileSync("./data/blocked.json", JSON.stringify(freshBlockedList, null, 2));
 }
 
 // Private helper: gets the phone number from either entry formats of JSON i.e manually entered string or from auto created object .
@@ -172,10 +172,10 @@ export default function saveChat(chat){
     const record = {...chat, time:currentTime}
     
     chats.push(record)
-    fs.writeFileSync("./chats.json", JSON.stringify(chats,null,2))    
+    fs.writeFileSync("./data/chats.json", JSON.stringify(chats,null,2))    
 }
 
-export function getRecentChats(phone,limit="3")
+export function getRecentChats(phone,limit="5")
     {
 
     const chats = readChats();

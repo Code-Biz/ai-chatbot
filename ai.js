@@ -1,10 +1,8 @@
-import { response } from "express";
-import faqs from "./faqs.js"
+import { LEAD_FIELDS } from "./data/schemas.js";
 import { addAIUsage, getAIUsageToday } from "./storage.js";
-const knowledge = faqs.map(faq => "-" + faq.answer).join("\n\n");
+import { leadRules, instructions } from "./data/instructions.js";
 
-
-const MAX_AI_CALLS_PER_DAY = 40;
+const MAX_AI_CALLS_PER_DAY = 100;
 
 
 const leadSchema = {
@@ -19,37 +17,8 @@ const leadSchema = {
     workingHours: { type: ["string", "null"] },
     requirement: { type: ["string", "null"] }
   },
-  required: ["name", "branch", "businessNature", "teamSize", "companyRegistered", "workingHours", "requirement"]
+  required: ["name", "branch", "businessNature", "teamSize", "companyName", "companyRegistered", "workingHours", "requirement"]
 }
-
-// Rules for picking out lead details (used by extractLeadDetails below).
-// The schema controls the SHAPE of the answer; these rules control the MEANING.
-const leadRules = `You extract lead details for WorkZone, a coworking space in Islamabad.
-Read ONLY the client's messages below.
-Fill a field ONLY if the client clearly said it. Never guess. If a detail is not clearly stated, use null.
-Messages may be in English or Roman Urdu. Write every value in English.
-
-Fields:
-- name: only the client's own name, only if they said it. Not a company name, not someone else's name.
-- branch: the WorkZone branch the client wants. Use exactly one of: "E-11", "G-11", "Blue Area", "Gulberg Greens".
-  Map spelling variations (e.g. "g11", "G 11" → "G-11"; "gulberg" → "Gulberg Greens"). Any other place → null.
-- businessNature: the kind of business or work the client does, in a few words (e.g. "Software house", "Freelance designer").
-- teamSize: the number of people who will work, as digits (e.g. "6"). If they give a range, keep it (e.g. "6-8").
-- companyRegistered: "Yes" if the client says their company is registered, "No" if they say it is not. Otherwise null.
-- workingHours: the client's usual working hours as they said them (e.g. "9am to 6pm", "night shift").
-- requirement: everything that the client needs from WorkZone, combined into ONE precise line (max 1.5 lines).`;
-
-
-const instructions = `You are the Wozo a friendly WhatsApp assistant for WorkZone, a coworking space in Islamabad.
-Answer ONLY using the information below or a limited modification and formatting of that. Keep answers short (3-5 sentences).
-Use a very nice interactive, neat, emphasizing and clean easy to read formatting for your responses.
-You may see the previous conversation. Use it only to understand the new message, and answer only the new message.
-Respond only in the language the query is asked english, urdu, roman or any other. follow it strictly.
-If there is not any answer, then only reply with exactly: UNKNOWN
-Never invent prices, addresses or facts. 
-
-WorkZone information:
-${knowledge}`;
 
 
 export async function extractLeadDetailsUsingAI(clientMessages) {
@@ -57,63 +26,79 @@ export async function extractLeadDetailsUsingAI(clientMessages) {
   const messagesText = clientMessages.map(text => `- ${text}`).join("\n");
 
   if (getAIUsageToday() >= MAX_AI_CALLS_PER_DAY) {
-      console.log("Daily AI cap reached, AI skipped");
-      return null;
-    }
-  
+    console.log("Daily AI cap reached, AI skipped");
+    return null;
+  }
+
 
   addAIUsage();
 
   try {
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
-      method:"POST",
-      headers:{
-        "x-goog-api-key":process.env.GEMINI_API_KEY,
-        "Content-Type":"application/json"
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model:process.env.GEMINI_MODEL,
+        model: process.env.GEMINI_MODEL,
         system_instruction: leadRules,
         input: `Client's messages: \n${messagesText}`,
-        "response_format":{
-          type:"text",
+        "response_format": {
+          type: "text",
           "mime_type": "application/json",
-           "schema": leadSchema
+          "schema": leadSchema
         },
-        store:false,
+        store: false,
       })
-      });
+    });
 
-      
-      const data = await response.json();
 
-      if(!response.ok || data.error){
-        console.log("Lead extraction error:", data.error?.message ?? response.status);
-        return null;
-      }
+    const data = await response.json();
 
-      const jsonText = data.steps?.at(-1)?.content?.[0]?.text;
-           
-      return JSON.parse(jsonText);
+    if (!response.ok || data.error) {
+      console.log("Lead extraction error:", data.error?.message ?? response.status);
+      return null;
+    }
+
+    const jsonText = data.steps?.at(-1)?.content?.[0]?.text;
+
+    return JSON.parse(jsonText);
 
 
   } catch (error) {
     console.log(error.message);
-  
+
   }
 }
 
 
 
-export async function askAI(question, history = []) {
+export async function askAI(question, history = [], askFor = []||null) {
 
   let query = question;
 
   if (history.length > 0) {
     const transcript = history.map(chat => `Client: ${chat.message}\nWozo: ${chat.reply}`).join("\n");
     query = `Previous Conversation: \n${transcript}\n\nNew message by same client: ${question}`;
+
+    //   if (askFor !== null) {
+    //     query += `\n\nAfter answering, naturally ask the client for their ${askFor.label.toLowerCase()} ` +
+    //              `(for example: "${askFor.question}"). Ask only for this one detail.`;
+    // }
+
+    //USE ABOVE FOR ONE FIELD ENQUIRY AT A TIME BY BOT OR BELOW FOR ALL FIELDS AT ONCE BY BOT
+
+    if (askFor.length > 0) {
+      const missingList = askFor.map(field => field.label.toLowerCase()).join(", ");
+      query += `\n\nStill missing about this client: ${missingList}.` +
+        `\nIf it fits naturally in this conversation (for example, they ask about prices, a branch or a visit,` +
+        ` or the chat is winding down), ask for ALL of these together in one short, friendly message, after your answer.` +
+        `\nDo NOT ask if you already asked in your last 2 replies, or if the message is only a greeting.`;
+    }
   }
+
 
 
   try {
@@ -174,4 +159,127 @@ export async function askAI(question, history = []) {
 // console.log(instructions);
 // console.log(knowledge);
 
+
+
+
+
+
+///// CONFIRMATION OF CLIENT DETAILS, CHECKING CLIENT REPLY
+
+// ─── Part D1b: understand the client's reply to the confirmation ───
+
+// Answer shape: decision (one of 3) + corrections (the same 7 fields as leadSchema).
+// In corrections, ONLY changed fields have values; unchanged fields are null.
+const confirmationSchema = {
+    type: "object",
+    properties: {
+        decision: { type: "string", enum: ["confirmed", "correction", "other"] },
+        corrections: {
+            type: "object",
+            properties: leadSchema.properties,   // reuse the 7 fields from Part B (a schema inside a schema)
+            required: leadSchema.required
+        }
+    },
+    required: ["decision", "corrections"]
+};
+
+// Input: reply = the client's message (text); lead = their saved lead (so the AI sees what was shown).
+// Output: { decision, corrections } or null if the AI can't be used. Used by the webhook (D3).
+export async function checkConfirmationUsingAi(reply, lead) {
+    if (getAIUsageToday() >= MAX_AI_CALLS_PER_DAY) {
+        console.log("Daily AI cap reached, confirmation check skipped");
+        return null;
+    }
+    addAIUsage();
+
+    // The 7 details as text lines ("Branch: G-11"): no phone number is sent
+    const shownDetails = LEAD_FIELDS.map(field => `${field.label}: ${lead[field.key]}`).join("\n");
+
+    try {
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+            method: "POST",
+            headers: {
+                "x-goog-api-key": process.env.GEMINI_API_KEY,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                model: process.env.GEMINI_MODEL,
+                system_instruction: confirmationRules,
+                input: `Details shown to the client:\n${shownDetails}\n\nClient's reply:\n${reply}`,
+                response_format: { type: "text", mime_type: "application/json", schema: confirmationSchema },
+                store: false
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok || data.error) {
+if (!response.ok || data.error) {
+    // Print Google's whole error reply, so we see the exact reason
+    console.error("Confirmation check error:", response.status, JSON.stringify(data, null, 2));
+    return null;
+}            return null;
+        }
+
+        // Same as extractLeadDetails: the JSON text is in the last step → parse it into an object
+        return JSON.parse(data.steps?.at(-1)?.content?.[0]?.text);
+
+    } catch (error) {
+        console.error("Confirmation check failed:", error.message);
+        return null;
+    }
+}
+
+
+
+
+
+/////SUMMARY WRITING USING AI
+
+const summaryRules = `You write a short internal note for WorkZone's Sales Manager about a new lead.
+Use ONLY what is in the conversation. Never invent anything.
+Write 2-3 lines in English: what the client needs, what they asked about, and anything notable
+(e.g. budget concerns, preferred start date, urgency).`;
+
+// Input: chats = an array of saved chat objects ({ message, reply, ... }) from chats.json.
+// Output: the summary text, or null if the AI can't be used. Used by the webhook after YES.
+export async function summarizeLead(chats) {
+    if (getAIUsageToday() >= MAX_AI_CALLS_PER_DAY) {
+        console.log("Daily AI cap reached, summary skipped");
+        return null;
+    }
+    addAIUsage();
+
+    // Both sides of the chat, as text only ("Client: ..." / "Wozo: ..."): the full story
+    const transcript = chats.map(chat => `Client: ${chat.message}\nWozo: ${chat.reply}`).join("\n");
+
+    try {
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+            method: "POST",
+            headers: {
+                "x-goog-api-key": process.env.GEMINI_API_KEY,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                model: process.env.GEMINI_MODEL,
+                system_instruction: summaryRules,
+                input: `Conversation:\n${transcript}`,
+                store: false
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok || data.error) {
+            console.error("Summary error:", response.status, JSON.stringify(data, null, 2));
+            return null;
+        }
+
+        // Plain text (no schema) → read it like askAI: the "model_output" step's text part
+        const output = data.steps?.find(step => step.type === "model_output");
+        return output?.content?.find(part => part.type === "text")?.text?.trim() ?? null;
+
+    } catch (error) {
+        console.error("Summary request failed:", error.message);
+        return null;
+    }
+}
 
